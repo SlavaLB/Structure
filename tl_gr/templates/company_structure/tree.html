@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Организационная структура</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            padding: 20px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .department-node {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 12px;
+            margin: 8px 0;
+            transition: all 0.2s;
+        }
+        .department-node:hover {
+            box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+        }
+        .level-1 { border-left: 4px solid #dc3545; }
+        .level-2 { border-left: 4px solid #0d6efd; margin-left: 25px; }
+        .level-3 { border-left: 4px solid #198754; margin-left: 50px; }
+        .level-4 { border-left: 4px solid #ffc107; margin-left: 75px; }
+        .level-5 { border-left: 4px solid #6f42c1; margin-left: 100px; }
+        .toggle-btn {
+            cursor: pointer;
+            color: #0d6efd;
+            margin-right: 8px;
+            font-size: 12px;
+            width: 18px;
+            display: inline-block;
+            text-align: center;
+        }
+        .loading {
+            color: #6c757d;
+            font-style: italic;
+        }
+        .children-container {
+            display: none;
+        }
+        .badge-employees {
+            background-color: #0d6efd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="mb-3">🏢 Организационная структура компании</h1>
+
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="stat-card text-center">
+                    <h5 class="text-primary">{{ total_stats.total_departments }}</h5>
+                    <p class="text-muted mb-0">Подразделений</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card text-center">
+                    <h5 class="text-success">{{ total_stats.total_employees }}</h5>
+                    <p class="text-muted mb-0">Сотрудников</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card text-center">
+                    <h5 class="text-info">5</h5>
+                    <p class="text-muted mb-0">Уровней иерархии</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-sitemap me-2"></i>Дерево подразделений
+                    <small class="float-end">(кликните для раскрытия)</small>
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <button class="btn btn-sm btn-outline-primary" onclick="expandAll()">
+                        Раскрыть все
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="collapseAll()">
+                        Свернуть все
+                    </button>
+                    <a href="/admin/" class="btn btn-sm btn-outline-success float-end">
+                        Управление данными
+                    </a>
+                </div>
+
+                <div id="department-tree">
+                    {% if root_departments %}
+                        {% for dept in root_departments %}
+                        <div class="department-node level-{{ dept.level }}" data-id="{{ dept.id }}">
+                            <div>
+                                {% if dept.has_children %}
+                                    <span class="toggle-btn" onclick="loadChildren(this, {{ dept.id }})">▶</span>
+                                {% else %}
+                                    <span class="toggle-btn" style="visibility: hidden;">▶</span>
+                                {% endif %}
+
+                                <a href="{% url 'company_structure:department_detail' dept.id %}" class="text-decoration-none">
+                                    <strong>{{ dept.name }}</strong>
+                                </a>
+
+                                <span class="badge bg-secondary ms-2">Уровень {{ dept.level }}</span>
+                                <span class="badge badge-employees ms-2">{{ dept.employees_count }} чел.</span>
+                            </div>
+                            <div id="children-{{ dept.id }}" class="children-container"></div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Нет данных о подразделениях.
+                            <a href="/admin/company_structure/department/add/" class="alert-link">
+                                Добавить отделы через админку
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+    <script>
+        const loadedDepartments = new Set();
+
+        async function loadChildren(button, departmentId) {
+            const container = document.getElementById(`children-${departmentId}`);
+
+            if (loadedDepartments.has(departmentId)) {
+                if (container.style.display === 'none' || !container.style.display) {
+                    container.style.display = 'block';
+                    button.innerHTML = '▼';
+                } else {
+                    container.style.display = 'none';
+                    button.innerHTML = '▶';
+                }
+                return;
+            }
+
+            button.innerHTML = '⏳';
+
+            try {
+                const response = await fetch(`/api/department/${departmentId}/children/`);
+                const data = await response.json();
+
+                if (!data.success) {
+                    throw new Error(data.error);
+                }
+
+                container.innerHTML = '';
+
+                if (data.children.length === 0) {
+                    container.innerHTML = '<div class="text-muted small ms-4">Нет подотделов</div>';
+                } else {
+                    data.children.forEach(child => {
+                        const childDiv = document.createElement('div');
+                        childDiv.className = `department-node level-${child.level}`;
+                        childDiv.dataset.id = child.id;
+
+                        let toggleBtn = '';
+                        if (child.has_children) {
+                            toggleBtn = `<span class="toggle-btn" onclick="loadChildren(this, ${child.id})">▶</span>`;
+                        } else {
+                            toggleBtn = '<span class="toggle-btn" style="visibility:hidden">▶</span>';
+                        }
+
+                        childDiv.innerHTML = `
+                            <div>
+                                ${toggleBtn}
+                                <a href="/department/${child.id}/" class="text-decoration-none">
+                                    ${child.name}
+                                </a>
+                                <span class="badge bg-secondary ms-2">Уровень ${child.level}</span>
+                                <span class="badge badge-employees ms-2">${child.employees_count} чел.</span>
+                            </div>
+                            <div id="children-${child.id}" class="children-container"></div>
+                        `;
+
+                        container.appendChild(childDiv);
+                    });
+                }
+
+                loadedDepartments.add(departmentId);
+                button.innerHTML = '▼';
+                container.style.display = 'block';
+
+            } catch (error) {
+                console.error('Ошибка загрузки:', error);
+                button.innerHTML = '❌';
+                container.innerHTML = `
+                    <div class="text-danger small ms-4">
+                        <i class="fas fa-exclamation-triangle me-1"></i>
+                        Ошибка загрузки
+                    </div>
+                `;
+            }
+        }
+
+        async function expandAll() {
+            const buttons = document.querySelectorAll('.toggle-btn');
+
+            for (const btn of buttons) {
+                if (btn.innerHTML === '▶') {
+                    btn.click();
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
+            }
+        }
+
+        function collapseAll() {
+            document.querySelectorAll('.children-container').forEach(container => {
+                container.style.display = 'none';
+            });
+            document.querySelectorAll('.toggle-btn').forEach(btn => {
+                if (btn.innerHTML === '▼') {
+                    btn.innerHTML = '▶';
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            collapseAll();
+        });
+    </script>
+</body>
+</html>
