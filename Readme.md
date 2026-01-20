@@ -31,3 +31,11 @@ python run.py
 ## 📊 Требования
 
 - Docker и Docker Compose (для запуска в контейнерах)
+
+## Админ зона
+- Логин: admin
+- Пароль: admin
+
+## Ссылки приложения
+- [Главная страница](http://localhost:8000/)
+- [Админ зона](http://localhost:8000/admin)
