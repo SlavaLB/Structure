@@ -6,7 +6,7 @@ from psycopg2.extras import execute_batch
 
 # Параметры подключения
 DB_CONFIG = {
-    'host': 'localhost',
+    'host': 'postgres',
     'port': 5432,
     'database': 'company_db',
     'user': 'root',

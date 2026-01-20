@@ -1,4 +1,3 @@
 venv
 run.py
 docker-compose.yml
-populate_db.py
